@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SRANN – A new recurrent neural network for forecasting seasonal time series</title>
+<style>
+  :root { --ink:#1d2330; --muted:#5b6475; --line:#d9dee7; --bg:#f6f7f9; --card:#ffffff; --accent:#1f5fa8; --accent2:#c0612b; --ok:#2e7d32; --bad:#c62828; --fut:#3b8b5a; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); font-size:14px; line-height:1.5; }
+  header { background:#16263f; color:#fff; padding:22px 28px 18px; }
+  header h1 { margin:0 0 4px; font-size:21px; font-weight:600; letter-spacing:.1px; }
+  header p { margin:2px 0; color:#c9d3e3; font-size:13px; }
+  header a { color:#e7eefb; }
+  main { max-width:1180px; margin:0 auto; padding:18px 18px 40px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px 18px; margin-bottom:16px; }
+  .card h2 { font-size:16px; margin:0 0 10px; font-weight:600; }
+  .card h3 { font-size:14px; margin:14px 0 6px; font-weight:600; }
+  .tabs { display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; }
+  .tab { border:1px solid var(--line); background:#fff; padding:8px 14px; border-radius:6px; cursor:pointer; font-size:14px; color:var(--ink); }
+  .tab.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap:10px 14px; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:3px; }
+  input, select, textarea { width:100%; padding:7px 8px; border:1px solid #c5ccd8; border-radius:5px; font-size:14px; font-family:inherit; background:#fff; color:var(--ink); }
+  textarea { min-height:90px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size:12.5px; }
+  button { border:0; background:var(--accent); color:#fff; padding:9px 16px; border-radius:6px; font-size:14px; cursor:pointer; font-family:inherit; }
+  button.secondary { background:#e9edf4; color:var(--ink); }
+  button:disabled { opacity:.55; cursor:default; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:12px; }
+  .muted { color:var(--muted); font-size:12.5px; }
+  .hidden { display:none !important; }
+  details summary { cursor:pointer; color:var(--accent); font-size:13px; margin-top:10px; }
+  .progress { height:6px; background:#e6eaf1; border-radius:3px; overflow:hidden; flex:1; min-width:160px; }
+  .progress > div { height:100%; width:0; background:var(--accent); transition:width .15s; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { padding:5px 8px; border-bottom:1px solid #e7eaf0; text-align:right; white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; }
+  thead th { background:#f1f3f7; font-weight:600; position:sticky; top:0; }
+  .tablewrap { overflow:auto; max-height:420px; border:1px solid #e7eaf0; border-radius:6px; }
+  .kpis { display:grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap:10px; margin-bottom:12px; }
+  .kpi { background:#f5f7fb; border:1px solid #e3e8f0; border-radius:6px; padding:9px 12px; }
+  .kpi .v { font-size:19px; font-weight:600; }
+  .kpi .l { font-size:12px; color:var(--muted); }
+  .ok { color:var(--ok); font-weight:600; } .bad { color:var(--bad); font-weight:600; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; font-weight:600; }
+  .badge.ok { background:#e5f3e6; } .badge.bad { background:#fbe7e7; }
+  svg text { font-family: inherit; }
+  .legend { display:flex; gap:16px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); margin-top:4px; }
+  .legend span::before { content:""; display:inline-block; width:18px; height:3px; margin-right:6px; vertical-align:middle; background:var(--c); }
+  .eq { font-family: "Cambria Math", "Times New Roman", serif; font-size:15px; margin:6px 0 6px 14px; }
+  .two { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+  @media (max-width: 820px) { .two { grid-template-columns: 1fr; } }
+  footer { text-align:center; color:var(--muted); font-size:12px; padding:10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>SRANN – A new recurrent neural network for forecasting seasonal time series</h1>
+  <p>Eren Bas, Crina Grosan, Erol Egrioglu &nbsp;·&nbsp; Interactive implementation of the proposed network &nbsp;·&nbsp; <a href="https://github.com/erole1977/SRANN" target="_blank" rel="noopener">Code and data on GitHub</a></p>
+  <p>Everything runs in your browser; no data are uploaded to a server.</p>
+</header>
+<main>
+  <div class="tabs">
+    <button class="tab active" data-tab="paper">Data sets of the paper</button>
+    <button class="tab" data-tab="own">Your own data</button>
+    <button class="tab" data-tab="all">Reproduce all results</button>
+    <button class="tab" data-tab="about">About the method</button>
+  </div>
+
+  <!-- ===================== paper data sets ===================== -->
+  <section id="tab-paper" class="card">
+    <h2>Data sets of the paper</h2>
+    <p class="muted">The 30 real-world seasonal time series of the paper: the 24 real series of the CIF 2016 forecasting competition (ts49–ts72) and six classical seasonal data sets. With the settings of the paper, the network produces exactly the published results.</p>
+    <div class="grid" style="grid-template-columns: 2fr 1fr 1fr 1fr;">
+      <div><label>Series</label><select id="pSeries"></select></div>
+      <div><label>Seasonal period (s)</label><input id="pS" disabled></div>
+      <div><label>Test length (h)</label><input id="pH" disabled></div>
+      <div><label>Training length (incl. validation)</label><input id="pN" disabled></div>
+    </div>
+    <p class="muted" id="pDesc"></p>
+    <div class="grid">
+      <div><label>Future forecasts beyond the data</label><input id="pFuture" type="number" min="0" max="60" value="12"></div>
+    </div>
+    <div class="row"><button id="pRun">Run with the settings of the paper</button><div class="progress"><div id="pBar"></div></div><span class="muted" id="pMsg"></span></div>
+  </section>
+
+  <!-- ===================== own data ===================== -->
+  <section id="tab-own" class="card hidden">
+    <h2>Your own data</h2>
+    <p class="muted">Paste the observations (separated by commas, semicolons, spaces or new lines) or load a CSV/TXT file. The last <i>h</i> observations are used as the test set, the <i>h</i> observations before them as the validation set.</p>
+    <div class="two">
+      <div>
+        <label>Observations</label>
+        <textarea id="oData" placeholder="112, 118, 132, 129, 121, ..."></textarea>
+        <div class="row" style="margin-top:6px"><input type="file" id="oFile" accept=".csv,.txt" style="max-width:260px"><select id="oCol" class="hidden" style="max-width:220px"></select><span class="muted" id="oInfo"></span></div>
+      </div>
+      <div class="grid">
+        <div><label>Seasonal period (s)</label><input id="oS" type="number" min="2" value="12"></div>
+        <div><label>Test length (h)</label><input id="oH" type="number" min="1" value="12"></div>
+        <div><label>Maximum lag p (1…s)</label><input id="oPmax" type="number" min="1" value="12"></div>
+        <div><label>Number of runs</label><input id="oRuns" type="number" min="1" max="100" value="30"></div>
+        <div><label>Objective function</label><select id="oObj"><option value="wmse">WMSE (paper)</option><option value="mse">MSE</option></select></div>
+        <div><label>Future forecasts</label><input id="oFuture" type="number" min="0" max="120" value="12"></div>
+        <div><label>Seed index</label><input id="oSeed" type="number" min="0" value="0"></div>
+      </div>
+    </div>
+    <details><summary>PSO settings (defaults of the paper)</summary>
+      <div class="grid" style="margin-top:8px">
+        <div><label>Swarm size pn</label><input id="aPn" type="number" value="30"></div>
+        <div><label>maxitr</label><input id="aMax" type="number" value="1000"></div>
+        <div><label>vmaps</label><input id="aV" type="number" step="0.1" value="1"></div>
+        <div><label>iw1, iw2</label><input id="aIw" value="0.4, 0.9"></div>
+        <div><label>c1 initial, final</label><input id="aC1" value="1, 2"></div>
+        <div><label>c2 initial, final</label><input id="aC2" value="1, 2"></div>
+        <div><label>Rsp (re-start)</label><input id="aRsp" type="number" value="30"></div>
+        <div><label>Fil (early stopping)</label><input id="aFil" type="number" value="20"></div>
+      </div>
+    </details>
+    <div class="row"><button id="oRun">Run</button><div class="progress"><div id="oBar"></div></div><span class="muted" id="oMsg"></span></div>
+  </section>
+
+  <!-- ===================== reproduce all ===================== -->
+  <section id="tab-all" class="card hidden">
+    <h2>Reproduce the results of the paper</h2>
+    <p class="muted">Runs the proposed network on all 30 series with the settings of the paper (30 runs, validation-based lag selection) and compares the median test sMAPE values with the published values. This takes less than a minute.</p>
+    <div class="row"><button id="aRun">Run all 30 series</button><button id="aCsv" class="secondary" disabled>Download CSV</button><div class="progress"><div id="aBar"></div></div><span class="muted" id="aMsg"></span></div>
+    <div class="tablewrap" style="margin-top:12px; max-height:640px"><table id="aTable"><thead><tr><th>Series</th><th>s</th><th>h</th><th>Selected p</th><th>One-step sMAPE</th><th>Published</th><th>Multi-step sMAPE</th><th>Published</th><th>Match</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <!-- ===================== about ===================== -->
+  <section id="tab-about" class="card hidden">
+    <h2>About the method</h2>
+    <p>The network combines a multiplicative neuron model with a recurrent smoothing structure inspired by exponential smoothing. Its own forecasts at the first and the seasonal lags are fed back as inputs, so seasonal series can be modelled without prior decomposition.</p>
+    <div class="eq">ξ<sub>t</sub> = 1 / (1 + exp( ∏<sub>j=1</sub><sup>p</sup> (w<sub>j</sub> x<sub>t−j</sub> + b<sub>j</sub>) ))</div>
+    <div class="eq">ζ<sub>t</sub> = α<sub>3</sub>(α<sub>1</sub>x<sub>t−1</sub> + (1−α<sub>1</sub>)x̂<sub>t−1</sub>) + (1−α<sub>3</sub>)(α<sub>2</sub>x<sub>t−s</sub> + (1−α<sub>2</sub>)x̂<sub>t−s</sub>)</div>
+    <div class="eq">x̂<sub>t</sub> = β ξ<sub>t</sub> + (1−β) ζ<sub>t</sub>, &nbsp; 0 ≤ α<sub>1</sub>, α<sub>2</sub>, α<sub>3</sub>, β ≤ 1</div>
+    <p>The 2p + 4 parameters are estimated by particle swarm optimization with the weighted mean square error</p>
+    <div class="eq">WMSE = (1/n) ∑<sub>t=1</sub><sup>n</sup> (t/n)(x<sub>t</sub> − x̂<sub>t</sub>)<sup>2</sup></div>
+    <p>using time-varying inertia and acceleration coefficients, a re-starting strategy (Rsp) and an early stopping rule (Fil). The series is min–max normalized with the bounds of the estimation data. The lag p is chosen from 1…s by the sum of the one-step-ahead and the multi-step-ahead RMSE on the validation set; the chosen network is then re-estimated on the whole training set in 30 independent runs, and the median test error over the runs is reported.</p>
+    <h3>Forecasting protocols</h3>
+    <p><b>One-step-ahead:</b> each test observation is forecast from the actual observations up to the previous time point, with fixed parameters. <b>Multi-step-ahead:</b> all h test observations are forecast recursively from the end of the training set (forecasts replace the unknown observations).</p>
+    <h3>Reproducibility</h3>
+    <p>This page is an exact JavaScript port of the Python code in the GitHub repository. It uses the same random number generator as NumPy (PCG64 with SeedSequence) and the same seeds, so the results for the data sets of the paper are identical to the published ones. The seed of run r of a series is (12345 + 1000003·SeedIndex + 101·r) mod (2<sup>31</sup> − 1); validation runs use r = 999 and future-forecast runs r = 5000 + run.</p>
+    <h3>How to cite</h3>
+    <p class="muted">Bas, E., Grosan, C., &amp; Egrioglu, E. A new recurrent neural network for forecasting seasonal time series.</p>
+  </section>
+
+  <!-- ===================== results ===================== -->
+  <section id="results" class="card hidden">
+    <h2 id="rTitle">Results</h2>
+    <div id="rCheck"></div>
+    <div class="kpis" id="rKpis"></div>
+    <svg id="chart" viewBox="0 0 1100 380" width="100%" role="img" aria-label="Forecast chart"></svg>
+    <div class="legend">
+      <span style="--c:#1d2330">Observed</span><span style="--c:var(--accent)">One-step-ahead (median of runs)</span><span style="--c:var(--accent2)">Multi-step-ahead (median of runs)</span><span style="--c:var(--fut)">Future forecasts (median, range of runs shaded)</span>
+    </div>
+    <div class="two" style="margin-top:14px">
+      <div>
+        <h3>Test performance (median over runs)</h3>
+        <div class="tablewrap"><table id="rMetrics"></table></div>
+        <p class="muted">Seasonal naive is given as a simple reference. MASE uses the in-sample seasonal naive errors as scale.</p>
+        <h3>Lag selection on the validation set</h3>
+        <div class="tablewrap" style="max-height:260px"><table id="rVal"></table></div>
+      </div>
+      <div>
+        <h3>Forecasts</h3>
+        <div class="tablewrap" style="max-height:360px"><table id="rFc"></table></div>
+        <div class="row"><button id="rCsv" class="secondary">Download forecasts (CSV)</button></div>
+        <h3>Estimated parameters (run 1)</h3>
+        <div class="tablewrap" style="max-height:200px"><table id="rPar"></table></div>
+      </div>
+    </div>
+  </section>
+  <footer>Bas, Grosan &amp; Egrioglu – SRANN web application · Giresun University · <a href="https://github.com/erole1977/SRANN" target="_blank" rel="noopener">GitHub</a></footer>
+</main>
+
+<script id="core-src" type="text/plain">
+// ===================== SRANN core (exact port of SLTANN_CIF_Experiment.py) =====================
+// numpy-compatible random numbers: SeedSequence + PCG64 + next_double
+const M32 = 0xffffffffn, M64 = (1n << 64n) - 1n, M128 = (1n << 128n) - 1n;
+function u32(x) { return x >>> 0; }
+function mul32(a, b) { return Math.imul(a, b) >>> 0; }
+function seedSequenceState(seed, nWords64) {
+  // entropy: integer -> little-endian uint32 words
+  let ent = [], s = BigInt(seed);
+  if (s === 0n) ent = [0];
+  while (s > 0n) { ent.push(Number(s & M32)); s >>= 32n; }
+  const INIT_A = 0x43b0d7e5, MULT_A = 0x931e8875, INIT_B = 0x8b51f9dd, MULT_B = 0x58f38ded;
+  const MIX_L = 0xca01f9dd, MIX_R = 0x4973f715, XS = 16, POOL = 4;
+  let hc = INIT_A;
+  const hashmix = (v) => { v = u32(v ^ hc); hc = mul32(hc, MULT_A); v = mul32(v, hc); v = u32(v ^ (v >>> XS)); return v; };
+  const mix = (x, y) => { let r = u32(mul32(MIX_L, x) - mul32(MIX_R, y)); r = u32(r ^ (r >>> XS)); return r; };
+  const pool = new Array(POOL).fill(0);
+  for (let i = 0; i < POOL; i++) pool[i] = hashmix(i < ent.length ? ent[i] : 0);
+  for (let a = 0; a < POOL; a++) for (let b = 0; b < POOL; b++) if (a !== b) pool[b] = mix(pool[b], hashmix(pool[a]));
+  for (let a = POOL; a < ent.length; a++) for (let b = 0; b < POOL; b++) pool[b] = mix(pool[b], hashmix(ent[a]));
+  let hb = INIT_B; const w32 = [];
+  for (let i = 0; i < nWords64 * 2; i++) {
+    let d = pool[i % POOL]; d = u32(d ^ hb); hb = mul32(hb, MULT_B); d = mul32(d, hb); d = u32(d ^ (d >>> XS)); w32.push(d);
+  }
+  const out = [];
+  for (let k = 0; k < nWords64; k++) out.push(BigInt(w32[2 * k]) | (BigInt(w32[2 * k + 1]) << 32n));
+  return out;
+}
+class NumpyRNG {            // np.random.default_rng(seed)
+  constructor(seed) {
+    const v = seedSequenceState(seed, 4);
+    const initstate = (v[0] << 64n) | v[1], initseq = (v[2] << 64n) | v[3];
+    this.MULT = 0x2360ED051FC65DA44385DF649FCCF645n;
+    this.state = 0n; this.inc = ((initseq << 1n) | 1n) & M128;
+    this.step(); this.state = (this.state + initstate) & M128; this.step();
+  }
+  step() { this.state = (this.state * this.MULT + this.inc) & M128; }
+  next64() {
+    this.step();
+    const hi = this.state >> 64n, lo = this.state & M64, x = hi ^ lo, rot = Number(hi >> 58n);
+    return ((x >> BigInt(rot)) | (x << BigInt((64 - rot) & 63))) & M64;
+  }
+  random() { return Number(this.next64() >> 11n) * (1.0 / 9007199254740992.0); }
+  uniform(lo, hi) { return lo + (hi - lo) * this.random(); }
+}
+
+// ----------------------------- the proposed network -----------------------------
+// parameter vector: [w_1..w_p, b_1..b_p, alpha1, alpha2, alpha3, beta]
+function fitnessBatch(A, P, dim, x, p, s, mode, weighted, out) {
+  const n = x.length, st = p + s, xh = new Float64Array(n);
+  for (let k = 0; k < P; k++) {
+    const o = k * dim;
+    const a1 = A[o + 2 * p], a2 = A[o + 2 * p + 1], a3 = A[o + 2 * p + 2];
+    let be = A[o + 2 * p + 3];
+    if (mode === 1) be = 1.0; else if (mode === 2) be = 0.0;
+    for (let t = 0; t < st; t++) xh[t] = x[t];
+    let acc = 0.0;
+    for (let t = st; t < n; t++) {
+      let z = 1.0;
+      for (let j = 0; j < p; j++) z *= A[o + j] * x[t - 1 - j] + A[o + p + j];
+      const xi = 0.5 * (1.0 + Math.tanh(-0.5 * z));
+      const zeta = a3 * (a1 * x[t - 1] + (1.0 - a1) * xh[t - 1]) + (1.0 - a3) * (a2 * x[t - s] + (1.0 - a2) * xh[t - s]);
+      const v = be * xi + (1.0 - be) * zeta;
+      xh[t] = v;
+      const e = (v - x[t]) ** 2;
+      if (weighted) acc += e * (t + 1.0) / n; else acc += e;
+    }
+    out[k] = acc / n;
+  }
+}
+function sigNeg(z) { return 0.5 * (1.0 + Math.tanh(0.5 * (-z))); }
+function xhatPath(a, x, p, s, mode) {           // network outputs on series x (start-up values = observations)
+  const n = x.length, st = p + s, xh = new Float64Array(n);
+  let be = a[2 * p + 3]; if (mode === 1) be = 1.0; else if (mode === 2) be = 0.0;
+  const a1 = a[2 * p], a2 = a[2 * p + 1], a3 = a[2 * p + 2];
+  for (let t = 0; t < Math.min(st, n); t++) xh[t] = x[t];
+  for (let t = st; t < n; t++) {
+    let z = a[0] * x[t - 1] + a[p];
+    for (let j = 1; j < p; j++) z = z * (a[j] * x[t - 1 - j] + a[p + j]);
+    const xi = sigNeg(z);
+    const zeta = a3 * (a1 * x[t - 1] + (1 - a1) * xh[t - 1]) + (1 - a3) * (a2 * x[t - s] + (1 - a2) * xh[t - s]);
+    xh[t] = be * xi + (1 - be) * zeta;
+  }
+  return xh;
+}
+function forecasts(a, hist, fut, p, s, mode) {   // one-step over fut, recursive multi-step (len(fut) or h)
+  const H = fut ? fut.length : 0;
+  let one = null;
+  if (fut) {
+    const full = Float64Array.from([...hist, ...fut]);
+    one = xhatPath(a, full, p, s, mode).slice(hist.length);
+  }
+  return { one, multi: multiStep(a, hist, p, s, mode, H) };
+}
+function multiStep(a, hist, p, s, mode, H) {
+  let be = a[2 * p + 3]; if (mode === 1) be = 1.0; else if (mode === 2) be = 0.0;
+  const a1 = a[2 * p], a2 = a[2 * p + 1], a3 = a[2 * p + 2];
+  const xs = Array.from(hist), xh = Array.from(xhatPath(a, Float64Array.from(hist), p, s, mode));
+  const out = new Float64Array(H);
+  for (let k = 0; k < H; k++) {
+    const t = xs.length;
+    let z = a[0] * xs[t - 1] + a[p];
+    for (let j = 1; j < p; j++) z = z * (a[j] * xs[t - 1 - j] + a[p + j]);
+    const xi = sigNeg(z);
+    const zeta = a3 * (a1 * xs[t - 1] + (1 - a1) * xh[t - 1]) + (1 - a3) * (a2 * xs[t - s] + (1 - a2) * xh[t - s]);
+    const v = be * xi + (1 - be) * zeta;
+    out[k] = v; xs.push(v); xh.push(v);
+  }
+  return out;
+}
+
+// ----------------------------- PSO (manuscript Steps 3-11) -----------------------------
+function psoTrain(x, p, s, mode, weighted, seed, C) {
+  const rng = new NumpyRNG(seed), pn = C.pn, dim = 2 * p + 4, maxitr = C.maxitr;
+  const init = (A) => {                       // A[:, :2p] ~ U(wb), then A[:, 2p:] ~ U(smooth)  (row-major fills)
+    for (let i = 0; i < pn; i++) for (let k = 0; k < 2 * p; k++) A[i * dim + k] = rng.uniform(C.initWB[0], C.initWB[1]);
+    for (let i = 0; i < pn; i++) for (let k = 0; k < 4; k++) A[i * dim + 2 * p + k] = rng.uniform(C.initSmooth[0], C.initSmooth[1]);
+  };
+  const initV = (V) => { for (let i = 0; i < pn * dim; i++) V[i] = rng.uniform(C.initVel[0], C.initVel[1]); };
+  const A = new Float64Array(pn * dim), V = new Float64Array(pn * dim), f = new Float64Array(pn);
+  const fit = () => { fitnessBatch(A, pn, dim, x, p, s, mode, weighted, f); for (let i = 0; i < pn; i++) if (!Number.isFinite(f[i])) f[i] = Infinity; };
+  init(A); initV(V); fit();
+  const pbest = Float64Array.from(A), fp = Float64Array.from(f);
+  let kmin = 0; for (let i = 1; i < pn; i++) if (f[i] < f[kmin]) kmin = i;
+  let gbest = A.slice(kmin * dim, kmin * dim + dim), fg = f[kmin];
+  let rsc = 0, esc = 0, fprev = fg, it = 0;
+  const r1 = new Float64Array(pn * dim), r2 = new Float64Array(pn * dim);
+  for (it = 1; it <= maxitr; it++) {
+    const w = (C.iw[0] - C.iw[1]) * (maxitr - it) / maxitr + C.iw[1];
+    const c1 = (C.c1[1] - C.c1[0]) * it / maxitr + C.c1[0];
+    const c2 = (C.c2[0] - C.c2[1]) * (maxitr - it) / maxitr + C.c2[1];
+    for (let i = 0; i < pn * dim; i++) r1[i] = rng.random();
+    for (let i = 0; i < pn * dim; i++) r2[i] = rng.random();
+    for (let i = 0; i < pn; i++) for (let k = 0; k < dim; k++) {
+      const q = i * dim + k;
+      let v = w * V[q] + c1 * r1[q] * (pbest[q] - A[q]) + c2 * r2[q] * (gbest[k] - A[q]);
+      v = Math.min(Math.max(v, -C.vmaps), C.vmaps);
+      V[q] = v; A[q] = A[q] + v;
+      if (k >= 2 * p) A[q] = Math.min(Math.max(A[q], 0.0), 1.0);
+    }
+    rsc += 1;
+    if (rsc > C.rsp) { init(A); initV(V); rsc = 0; }
+    fit();
+    for (let i = 0; i < pn; i++) if (f[i] <= fp[i]) { fp[i] = f[i]; for (let k = 0; k < dim; k++) pbest[i * dim + k] = A[i * dim + k]; }
+    kmin = 0; for (let i = 1; i < pn; i++) if (f[i] < f[kmin]) kmin = i;
+    if (f[kmin] < fg) { gbest = A.slice(kmin * dim, kmin * dim + dim); fg = f[kmin]; }
+    const rel = (fg <= 0 || !Number.isFinite(fg)) ? 0.0 : (fprev - fg) / fg;
+    esc = rel < C.tol ? esc + 1 : 0;
+    fprev = fg;
+    if (esc > C.fil) break;
+  }
+  return { a: gbest, fitness: fg, iterations: it };
+}
+
+// ----------------------------- one model fit + forecasts -----------------------------
+function runProposed(yFit, yFut, s, p, seed, C, opts = {}) {
+  const mode = opts.mode || 0, weighted = opts.weighted !== false;
+  let mn = Infinity, mx = -Infinity; for (const v of yFit) { mn = Math.min(mn, v); mx = Math.max(mx, v); }
+  const sc = mx > mn ? mx - mn : 1.0;
+  const x = Float64Array.from(yFit, v => (v - mn) / sc);
+  const xf = yFut ? Float64Array.from(yFut, v => (v - mn) / sc) : null;
+  const tr = psoTrain(x, p, s, mode, weighted, seed, C);
+  const H = yFut ? yFut.length : opts.horizon;
+  const one = xf ? xhatPath(tr.a, Float64Array.from([...x, ...xf]), p, s, mode).slice(x.length).map(v => v * sc + mn) : null;
+  const multi = Array.from(multiStep(tr.a, x, p, s, mode, H), v => v * sc + mn);
+  return { one: one ? Array.from(one) : null, multi, a: Array.from(tr.a), iterations: tr.iterations, norm: [mn, sc] };
+}
+
+// ----------------------------- metrics -----------------------------
+const mean = (a) => a.reduce((u, v) => u + v, 0) / a.length;
+function rmse(a, f) { return Math.sqrt(mean(a.map((v, i) => (v - f[i]) ** 2))); }
+function mae(a, f) { return mean(a.map((v, i) => Math.abs(v - f[i]))); }
+function smape(a, f) { return 100 * mean(a.map((v, i) => { const d = Math.abs(v) + Math.abs(f[i]); return d === 0 ? 0 : 2 * Math.abs(v - f[i]) / d; })); }
+function mape(a, f) { if (a.some(v => v === 0)) return NaN; return 100 * mean(a.map((v, i) => Math.abs((v - f[i]) / v))); }
+function mase(a, f, yTrain, s) {
+  const m = yTrain.length > s ? s : 1; const d = [];
+  for (let t = m; t < yTrain.length; t++) d.push(Math.abs(yTrain[t] - yTrain[t - m]));
+  const scale = mean(d); if (!(scale > 0)) return NaN;
+  return mae(a, f) / scale;
+}
+function median(arr) { const a = [...arr].sort((u, v) => u - v), n = a.length; return n % 2 ? a[(n - 1) / 2] : 0.5 * (a[n / 2 - 1] + a[n / 2]); }
+function allMetrics(a, f, yTrain, s) { return { RMSE: rmse(a, f), MAE: mae(a, f), MAPE: mape(a, f), sMAPE: smape(a, f), MASE: mase(a, f, yTrain, s) }; }
+
+// ----------------------------- full procedure (Steps 1-15) -----------------------------
+const PAPER = { pn: 30, maxitr: 1000, vmaps: 1.0, iw: [0.4, 0.9], c1: [1.0, 2.0], c2: [1.0, 2.0], rsp: 30, fil: 20, tol: 1e-3,
+  initWB: [-1.0, 1.0], initSmooth: [0.0, 1.0], initVel: [0.0, 1.0], baseSeed: 12345, runs: 30, minFit: 3 };
+function seedOf(C, sidx, r) { return (C.baseSeed + 1000003 * sidx + 7919 * 0 + 101 * r) % 2147483647; }  // method index 0 = Proposed
+
+function analyseSeries(y, s, h, ntrain, sidx, C, opts = {}, progress = () => {}) {
+  const yTr = y.slice(0, ntrain), yTe = y.slice(ntrain, ntrain + h);
+  const yFit = yTr.slice(0, ntrain - h), yVal = yTr.slice(ntrain - h);
+  const grid = []; for (let p = 1; p <= Math.min(opts.pmax || s, s); p++) if (yFit.length >= p + s + C.minFit) grid.push(p);
+  if (!grid.length) grid.push(1);
+  const val = []; let best = null, bestScore = Infinity, step = 0;
+  const totalSteps = grid.length + C.runs + (opts.future ? C.runs : 0);
+  for (const p of grid) {
+    let score = Infinity, r1 = NaN, r2 = NaN;
+    try { const r = runProposed(yFit, yVal, s, p, seedOf(C, sidx, 999), C, opts); r1 = rmse(yVal, r.one); r2 = rmse(yVal, r.multi); score = r1 + r2; if (!Number.isFinite(score)) score = Infinity; } catch (e) {}
+    val.push({ p, rmseOne: r1, rmseMulti: r2, score });
+    if (score < bestScore) { bestScore = score; best = p; }
+    progress(++step, totalSteps, `validation p = ${p}`);
+  }
+  if (best === null) best = grid[0];
+  const runs = [];
+  for (let r = 1; r <= C.runs; r++) {
+    const res = runProposed(yTr, yTe, s, best, seedOf(C, sidx, r), C, opts);
+    runs.push({ run: r, one: res.one, multi: res.multi, a: res.a, iterations: res.iterations,
+      mOne: allMetrics(yTe, res.one, yTr, s), mMulti: allMetrics(yTe, res.multi, yTr, s) });
+    progress(++step, totalSteps, `test run ${r}`);
+  }
+  let future = null;
+  if (opts.future) {   // models re-estimated on the whole series, recursive forecasts beyond the data
+    const fr = [];
+    for (let r = 1; r <= C.runs; r++) { fr.push(runProposed(y.slice(0, ntrain + h), null, s, best, seedOf(C, sidx, 5000 + r), C, { ...opts, horizon: opts.future }).multi); progress(++step, totalSteps, `future run ${r}`); }
+    future = { median: fr[0].map((_, k) => median(fr.map(f => f[k]))), lo: fr[0].map((_, k) => Math.min(...fr.map(f => f[k]))), hi: fr[0].map((_, k) => Math.max(...fr.map(f => f[k]))) };
+  }
+  const medPath = (key) => yTe.map((_, k) => median(runs.map(r => r[key][k])));
+  const summary = {};
+  for (const key of ['mOne', 'mMulti']) { summary[key] = {}; for (const m of ['RMSE', 'MAE', 'MAPE', 'sMAPE', 'MASE']) summary[key][m] = median(runs.map(r => r[key][m])); }
+  // seasonal naive reference
+  const sn1 = yTe.map((_, k) => y[ntrain + k - s]);
+  const snM = yTe.map((_, k) => yTr[ntrain - s + (k % s)]);
+  return { bestP: best, validation: val, runs, summary, medianOne: medPath('one'), medianMulti: medPath('multi'), yTr, yTe, future,
+    snaive: { one: sn1, multi: snM, mOne: allMetrics(yTe, sn1, yTr, s), mMulti: allMetrics(yTe, snM, yTr, s) } };
+}
+if (typeof module !== 'undefined') module.exports = { NumpyRNG, seedSequenceState, analyseSeries, runProposed, PAPER, seedOf, median };
+
+self.onmessage = (ev) => {
+  const m = ev.data;
+  try {
+    if (m.type === 'one') {
+      const r = analyseSeries(m.y, m.s, m.h, m.ntrain, m.sidx, m.C, m.opts, (d, t, msg) => self.postMessage({ type: 'progress', d, t, msg }));
+      self.postMessage({ type: 'done', id: m.id, result: r });
+    } else if (m.type === 'all') {
+      const rows = [];
+      m.series.forEach((s, i) => {
+        const r = analyseSeries(s.y, s.s, s.h, s.ntrain, s.seedIndex, m.C, {}, () => {});
+        rows.push({ name: s.name, s: s.s, h: s.h, p: r.bestP, one: r.summary.mOne.sMAPE, multi: r.summary.mMulti.sMAPE });
+        self.postMessage({ type: 'progress', d: i + 1, t: m.series.length, msg: s.name, row: rows[rows.length - 1] });
+      });
+      self.postMessage({ type: 'doneAll', rows });
+    }
+  } catch (e) { self.postMessage({ type: 'error', message: String(e && e.message || e) }); }
+};
+</script>
+<script>
+const SERIES = [{"name":"ts49","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":6,"ntrain":23,"seedIndex":48,"start":null,"y":[0.7332090274,0.7506773188,0.7399582243,0.6981010195,0.7563117178,0.7674823735,0.7891039503,0.819623005,0.7508605279,0.7638713987,0.8377561244,0.7603392618,0.8033633809,0.8023801946,0.824475584,0.8928564095,0.8835551799,0.8381496785,0.8424552711,0.8380440236,0.8518180275,0.8518931178,0.8999058924,0.9019497739,0.9383711304,0.944723084,0.9507707477,0.9476938791,1.0],"paper":{"OneStep":{"median":{"sMAPE":18.2196307419,"MASE":1.8751125186,"RMSE":0.1754126327,"MAPE":16.372066529}},"MultiStep":{"median":{"sMAPE":10.1344055912,"MASE":1.0927576867,"RMSE":0.0974068179,"MAPE":9.5882082126}}}},{"name":"ts50","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":6,"ntrain":23,"seedIndex":49,"start":null,"y":[0.7704448219,0.8165554071,0.7748933777,0.765614127,0.8030143505,0.8371294266,0.8026885052,0.8842084425,0.8771876987,0.8675490056,0.9022555951,0.8661817693,0.8738233818,0.9025585348,0.8944160398,0.9342847087,0.8597555157,0.87819967,0.8888080899,0.8949381126,0.8819766693,0.879096934,0.9211966531,0.8976634859,0.8734695268,0.8948842183,0.8910499394,0.9080331639,0.9199988287],"paper":{"OneStep":{"median":{"sMAPE":1.6499034201,"MASE":0.229649997,"RMSE":0.0183359961,"MAPE":1.6357271613}},"MultiStep":{"median":{"sMAPE":1.7025681114,"MASE":0.2369836293,"RMSE":0.0178571689,"MAPE":1.6948930547}}}},{"name":"ts51","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":12,"ntrain":78,"seedIndex":50,"start":null,"y":[0.7704448219,0.8165554071,0.7748933777,0.765614127,0.8030143505,0.8371294266,0.8026885052,0.8842084425,0.8771876987,0.8675490056,0.9022555951,0.8661817693,0.8738233818,0.9025585348,0.8944160398,0.9342847087,0.8597555157,0.87819967,0.8888080899,0.8949381126,0.8819766693,0.879096934,0.9211966531798297,509557.3,2028162.06,1101006.69,1386926.94,1702031.54,2804108.07,2279762.23,2370143.8,2476877.73,2999714.38,3694719.48,3689482.29,3873898.54,3953953.28,3438810.66,5197475.05,4971042.75,5031119.08,4318572.48,4986302.46,4606245.55,4877819.13,4801972.62,5167028.32,5854582.64,5294368.62,5980141.86,5015536.58,5189454.36,4821647.79,6405847.41,5743391.01,6036454.46,5246412.59,6140341.31,5620674.37,6875988.13,6023143.09,6190823.51,5778913.98,5853230.36,5216531.79,6107679.84,5546949.76,4569656.91,5416749.36,5230724.05,3702498.73,4833432.31,4310368.79,4467169.03,3923451.56,4451256.3,3994728.09,3993504.42,4408740.54,4455120.5,4244708.21,4059343.61,3695581.21,3730156.86,4186041.77,3719625.36,3990046.1,3951788.59,4243524.63,3655165.15],"paper":{"OneStep":{"median":{"sMAPE":6.3637646714,"MASE":0.1892490952,"RMSE":285741.1024278042,"MAPE":6.3734964441}},"MultiStep":{"median":{"sMAPE":5.9880595212,"MASE":0.1785658151,"RMSE":267709.3264853827,"MAPE":5.866213373}}}},{"name":"ts52","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":12,"ntrain":56,"seedIndex":51,"start":null,"y":[5798787.72,5709092.37,10126167.92,6083396.98,6686543.48,7259037.93,8129198.35,5521119.74,5855704.73,7628489.63,5574046.17,6945148.09,5233865.83,3536019.98,8013568.16,6825568.77,5153140.05,4126215.66,4122009.17,4963987.07,3551888.61,3152130.29,4145967.73,4550883.73,4182977.87,3267555.89,4582988.15,3262051.84,3698709.84,3589351.97,3940517.3,2262053.63,3913697.29,3728201.79,3982244.09,3246338.5,2425574.23,3217028.0,4532376.11,3924881.65,3493461.1,3386082.52,2719036.33,3684561.71,2029239.76,3275856.85,4397885.25,2519037.27,2189836.46,1842264.67,2124495.36,2060295.25,3217152.36,2277839.81,2597907.03,2755098.2,1736103.9,3465023.44,3192774.96,2512818.37,2077902.4,2146829.34,2887984.54,1739094.21,2550025.16,1824508.06,2521552.99,1769356.99],"paper":{"OneStep":{"median":{"sMAPE":24.7903543333,"MASE":0.4480034232,"RMSE":646974.9989718146,"MAPE":26.5907420513}},"MultiStep":{"median":{"sMAPE":22.2398839166,"MASE":0.4018924796,"RMSE":618071.3562387291,"MAPE":25.3845320865}}}},{"name":"ts53","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":12,"ntrain":54,"seedIndex":52,"start":null,"y":[4076.0,4377.0,4487.0,4973.0,5173.0,5387.0,5454.0,5541.0,5594.0,5755.0,6002.0,6154.0,6226.0,6433.0,6971.0,7892.0,8496.0,9264.0,9400.0,9591.0,9595.0,9593.0,9601.0,9895.0,10068.0,10008.0,10010.0,9973.0,9935.0,10237.0,10282.0,10233.0,10189.0,10176.0,10174.0,10150.0,10189.0,10118.0,10331.0,10198.0,10218.0,10193.0,10210.0,10285.0,10282.0,10348.0,10276.0,10271.0,10256.0,10256.0,10277.0,10244.0,10238.0,10212.0,10186.0,10190.0,10156.0,10145.0,10141.0,10165.0,10194.0,10269.0,10288.0,10310.0,10308.0,10302.0],"paper":{"OneStep":{"median":{"sMAPE":0.3103991045,"MASE":0.0220071096,"RMSE":39.0032031435,"MAPE":0.3099856604}},"MultiStep":{"median":{"sMAPE":0.6101536414,"MASE":0.0432957616,"RMSE":65.4574534198,"MAPE":0.6101189978}}}},{"name":"ts54","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":6,"ntrain":60,"seedIndex":53,"start":null,"y":[494863252.829998,530634951.429999,540342113.629999,596748390.98,617489840.2,639554154.6,646348733.0,681226228.380001,682259841.120001,703627685.990002,719408249.030002,735077359.660002,749914345.130002,780792859.610001,853995664.92,915695591.69,964349149.06,1040470476.92,1057659301.8,1073295975.21,1075765171.89,1076618906.72,1076509099.73,1096521926.63,1117974670.21,1112779908.49,1111977981.16,1109349687.25,1104825094.01,1359389250.3,1361900063.0,1366475870.91,1368918115.37,1374335908.91,1380506378.34,1383733938.85,1389794786.37,1391816548.69,1482847690.92,1478908472.05,1468343750.87,1467909401.17,1470137504.84,1480626350.31,1482716101.71,1478754665.1,1479942313.86,1482037035.39,1480917132.29,1483219538.24,1485562725.63,1486123874.13001,1485534034.20001,1481914867.46001,1478944515.43001,1482383094.43001,1481062177.50001,1482823252.49001,1482501850.95,1481381318.62001,1482894242.18001,1482894242.18001,1495400233.51,1495043054.0,1495251046.68,1494097647.51001],"paper":{"OneStep":{"median":{"sMAPE":0.1761420908,"MASE":0.0123317536,"RMSE":5167041.781761554,"MAPE":0.1755534158}},"MultiStep":{"median":{"sMAPE":0.6417806228,"MASE":0.0448939337,"RMSE":11119241.88497277,"MAPE":0.6390018054}}}},{"name":"ts55","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":6,"ntrain":22,"seedIndex":54,"start":null,"y":[1482847690.92,1478908472.05,1468343750.87,1467909401.17,1470137504.84,1480626350.31,1482716101.71,1478754665.1,1479942313.86,1482037035.39,1480917132.29,1483219538.24,1485562725.63,1486123874.13001,1485534034.20001,1481914867.46001,1478944515.43001,1482383094.43001,1481062177.50001,1482823252.49001,1482501850.95,1481381318.62001,1482894242.18001,1482894242.18001,1495400233.51,1495043054.0,1495251046.68,1494097647.51001],"paper":{"OneStep":{"median":{"sMAPE":0.5194443041,"MASE":1.2758622855,"RMSE":9329594.47202896,"MAPE":0.5174895786}},"MultiStep":{"median":{"sMAPE":0.5212400839,"MASE":1.2802554559,"RMSE":9352167.082733944,"MAPE":0.5192758677}}}},{"name":"ts56","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":6,"ntrain":51,"seedIndex":55,"start":null,"y":[330.0,312.0,371.0,220.0,171.0,289.0,315.0,380.0,419.0,295.0,292.0,323.0,364.0,263.0,276.0,249.0,242.0,258.0,318.0,379.0,342.0,313.0,373.0,296.0,307.0,176.0,237.0,224.0,271.0,196.0,307.0,269.0,412.0,391.0,323.0,332.0,325.0,229.0,197.0,172.0,173.0,269.0,125.0,256.0,161.0,206.0,163.0,187.0,250.0,221.0,133.0,114.0,109.0,177.0,200.0,214.0,227.0],"paper":{"OneStep":{"median":{"sMAPE":20.9204000564,"MASE":0.4965847602,"RMSE":38.820545112,"MAPE":24.4467036218}},"MultiStep":{"median":{"sMAPE":20.9980407891,"MASE":0.5039160767,"RMSE":46.509866619,"MAPE":27.2111997834}}}},{"name":"ts57","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":6,"ntrain":39,"seedIndex":56,"start":null,"y":[54505.0,76770.0,64345.0,55502.0,48849.0,45807.0,53461.0,50741.0,35016.0,45635.0,42538.0,37160.0,35751.0,39532.0,31889.0,28845.0,29289.0,25181.0,25461.0,25790.0,17503.0,20469.0,17037.0,16474.0,15501.0,16408.0,13485.0,12687.0,13492.0,14223.0,13188.0,10894.0,8924.0,11635.0,10405.0,11066.0,9772.0,11019.0,9017.0,7141.0,5847.0,4138.0,4045.0,4228.0,3174.0],"paper":{"OneStep":{"median":{"sMAPE":23.6127828729,"MASE":0.0773202541,"RMSE":1601.1998200676,"MAPE":27.9732859414}},"MultiStep":{"median":{"sMAPE":68.3565154932,"MASE":0.268182612,"RMSE":4891.286398094,"MAPE":113.3229964033}}}},{"name":"ts58","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":6,"ntrain":31,"seedIndex":57,"start":null,"y":[4208.0,4386.0,4457.0,3561.0,3963.0,2948.0,3291.0,2804.0,2400.0,2456.0,2972.0,2239.0,2058.0,2079.0,1795.0,1833.0,1465.0,1242.0,1520.0,1516.0,1178.0,1259.0,949.0,822.0,756.0,650.0,456.0,565.0,475.0,557.0,548.0,462.0,308.0,361.0,541.0,474.0,325.0],"paper":{"OneStep":{"median":{"sMAPE":27.0368420678,"MASE":0.0724534476,"RMSE":124.9586799678,"MAPE":29.3157303607}},"MultiStep":{"median":{"sMAPE":30.2168163109,"MASE":0.086489458,"RMSE":160.9987184512,"MAPE":39.0236399403}}}},{"name":"ts59","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":12,"ntrain":53,"seedIndex":58,"start":null,"y":[56823.0,70277.0,57355.0,49209.0,48395.0,43145.0,47382.0,48725.0,41152.0,51180.0,50435.0,49881.0,55252.0,59602.0,48529.0,45852.0,54062.0,44005.0,42710.0,45178.0,36197.0,36521.0,29063.0,28498.0,29436.0,30365.0,27439.0,25803.0,24549.0,31466.0,34258.0,25365.0,19144.0,29944.0,33400.0,43428.0,39772.0,43537.0,42599.0,39323.0,40763.0,39470.0,42439.0,46650.0,36320.0,39061.0,37335.0,38939.0,35176.0,34609.0,36950.0,34830.0,36871.0,33358.0,33683.0,38150.0,28430.0,33968.0,31777.0,33646.0,31759.0,33706.0,32592.0,28627.0,26123.0],"paper":{"OneStep":{"median":{"sMAPE":9.0855667005,"MASE":0.2520800376,"RMSE":3682.2963669771,"MAPE":9.6687640499}},"MultiStep":{"median":{"sMAPE":12.7164693316,"MASE":0.3609048583,"RMSE":4895.0983137156,"MAPE":13.9863528986}}}},{"name":"ts60","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":6,"ntrain":69,"seedIndex":59,"start":null,"y":[12921.0,13745.0,12684.0,15787.0,17090.0,10592.0,14344.0,17781.0,18701.0,13040.0,11061.0,11659.0,12737.0,22667.0,14274.0,11640.0,14303.0,10997.0,10852.0,11590.0,9657.0,11843.0,9999.0,6836.0,9050.0,13281.0,12617.0,12251.0,10245.0,15398.0,13757.0,13812.0,9398.0,13168.0,8895.0,9740.0,12597.0,12546.0,16776.0,21769.0,18438.0,16180.0,19311.0,28095.0,20161.0,39541.0,22935.0,35107.0,31203.0,38552.0,42049.0,38433.0,49073.0,67550.0,66472.0,59852.0,68526.0,68696.0,73075.0,65989.0,71040.0,78028.0,73898.0,83296.0,81395.0,79799.0,95174.0,70811.0,68351.0,73658.0,61547.0,55399.0,70902.0,58200.0,58203.0],"paper":{"OneStep":{"median":{"sMAPE":12.9866855907,"MASE":0.5619075187,"RMSE":9448.8561200215,"MAPE":13.7911124551}},"MultiStep":{"median":{"sMAPE":18.7103372046,"MASE":0.8478844817,"RMSE":14675.9163267783,"MAPE":21.4863794228}}}},{"name":"ts61","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":12,"ntrain":63,"seedIndex":60,"start":null,"y":[3478.0,3867.0,4051.0,3887.0,3456.0,2782.0,3272.0,3148.0,2953.0,3724.0,3451.0,3478.0,3486.0,3583.0,3667.0,3605.0,3435.0,3314.0,3442.0,3586.0,3321.0,4041.0,3447.0,3209.0,3070.0,3429.0,2941.0,2592.0,2968.0,3269.0,3208.0,2587.0,2481.0,3198.0,2905.0,3458.0,3683.0,4643.0,5183.0,4538.0,4744.0,3889.0,4247.0,4735.0,4210.0,5249.0,5847.0,5855.0,5423.0,5560.0,5313.0,5160.0,5578.0,5107.0,5229.0,5036.0,3791.0,4941.0,4431.0,4681.0,4559.0,4810.0,3989.0,3509.0,3843.0,3138.0,3015.0,3211.0,2272.0,2983.0,2763.0,2605.0,2304.0,2239.0,2677.0],"paper":{"OneStep":{"median":{"sMAPE":13.8575244434,"MASE":0.4872391356,"RMSE":503.4967226007,"MAPE":15.419838194}},"MultiStep":{"median":{"sMAPE":38.3637233923,"MASE":1.5537794209,"RMSE":1403.5435115443,"MAPE":49.8565160384}}}},{"name":"ts62","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":12,"ntrain":63,"seedIndex":61,"start":null,"y":[1029.0,1188.0,1033.0,911.0,1020.0,889.0,834.0,749.0,655.0,735.0,596.0,597.0,885.0,905.0,735.0,755.0,726.0,682.0,584.0,598.0,620.0,562.0,586.0,540.0,548.0,609.0,365.0,411.0,332.0,337.0,544.0,357.0,465.0,350.0,527.0,623.0,560.0,501.0,589.0,397.0,354.0,412.0,493.0,532.0,436.0,379.0,357.0,499.0,521.0,466.0,433.0,422.0,356.0,321.0,412.0,292.0,347.0,327.0,322.0,305.0,400.0,472.0,430.0,369.0,370.0,233.0,218.0,213.0,210.0,211.0,139.0,215.0,171.0,141.0,171.0],"paper":{"OneStep":{"median":{"sMAPE":23.7564368793,"MASE":0.3977302433,"RMSE":65.5189252132,"MAPE":28.4280759702}},"MultiStep":{"median":{"sMAPE":60.3652670533,"MASE":1.2657067456,"RMSE":186.4497645572,"MAPE":94.6127079303}}}},{"name":"ts63","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":12,"ntrain":48,"seedIndex":62,"start":null,"y":[2872.0,2397.0,2098.0,1829.0,1705.0,1606.0,1811.0,1692.0,1446.0,1733.0,1749.0,1523.0,1178.0,1206.0,1326.0,1011.0,859.0,1033.0,905.0,893.0,825.0,773.0,928.0,832.0,565.0,599.0,585.0,353.0,486.0,671.0,537.0,464.0,433.0,579.0,652.0,727.0,669.0,678.0,685.0,676.0,564.0,559.0,551.0,549.0,581.0,536.0,478.0,508.0,483.0,539.0,471.0,328.0,477.0,237.0,235.0,256.0,197.0,170.0,157.0,124.0],"paper":{"OneStep":{"median":{"sMAPE":35.0951327127,"MASE":0.2170984278,"RMSE":118.4236466274,"MAPE":46.2680930071}},"MultiStep":{"median":{"sMAPE":60.6296159812,"MASE":0.4639024252,"RMSE":260.8900941652,"MAPE":114.6430034516}}}},{"name":"ts64","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":12,"ntrain":63,"seedIndex":63,"start":null,"y":[135.0,109.0,63.0,71.0,70.0,83.0,74.0,53.0,52.0,59.0,56.0,77.0,39.0,43.0,62.0,44.0,27.0,50.0,33.0,35.0,36.0,56.0,67.0,84.0,370.0,497.0,434.0,461.0,458.0,581.0,671.0,407.0,253.0,429.0,513.0,729.0,559.0,596.0,758.0,652.0,588.0,513.0,576.0,433.0,528.0,565.0,544.0,604.0,509.0,523.0,538.0,402.0,370.0,364.0,311.0,304.0,319.0,439.0,406.0,343.0,355.0,352.0,286.0,236.0,319.0,272.0,230.0,281.0,153.0,175.0,173.0,172.0,121.0,214.0,179.0],"paper":{"OneStep":{"median":{"sMAPE":29.6693138703,"MASE":0.3461658489,"RMSE":78.3244545575,"MAPE":37.846578736}},"MultiStep":{"median":{"sMAPE":59.6591350542,"MASE":0.8840491927,"RMSE":191.0575310213,"MAPE":98.4775103389}}}},{"name":"ts65","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":6,"ntrain":69,"seedIndex":64,"start":null,"y":[1247.0,2031.0,2028.0,2012.0,1958.0,1719.0,2115.0,2011.0,1539.0,2070.0,2023.0,2232.0,2451.0,3069.0,3201.0,3478.0,3599.0,3581.0,3988.0,4074.0,3636.0,4027.0,3300.0,3491.0,3706.0,4114.0,4050.0,3747.0,4803.0,5772.0,6900.0,5621.0,4909.0,7403.0,8142.0,10053.0,10348.0,11466.0,12047.0,11915.0,13080.0,10416.0,13530.0,13418.0,10947.0,12966.0,12311.0,13965.0,13196.0,15596.0,14894.0,14204.0,16470.0,14820.0,16952.0,15995.0,11287.0,14931.0,14161.0,15106.0,15165.0,15632.0,15145.0,13758.0,13221.0,12026.0,13012.0,13489.0,9915.0,11963.0,10882.0,10064.0,8768.0,9407.0,9732.0],"paper":{"OneStep":{"median":{"sMAPE":7.2885969039,"MASE":0.2509862411,"RMSE":915.2673983224,"MAPE":7.6214124766}},"MultiStep":{"median":{"sMAPE":10.6541491783,"MASE":0.3649296572,"RMSE":1251.0020352208,"MAPE":11.401319677}}}},{"name":"ts66","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":12,"ntrain":61,"seedIndex":65,"start":null,"y":[10472.0,11223.0,8598.0,8215.0,10989.0,12155.0,10184.0,12650.0,12929.0,13679.0,14361.0,17288.0,23151.0,22786.0,28843.0,34985.0,47008.0,45082.0,36040.0,37667.0,32599.0,32653.0,32739.0,34227.0,29506.0,26678.0,35118.0,51362.0,41560.0,27224.0,24672.0,34927.0,37727.0,58895.0,62109.0,67600.0,66533.0,62311.0,61027.0,51321.0,52773.0,57701.0,49349.0,55164.0,49794.0,46148.0,44496.0,54912.0,54598.0,50544.0,52551.0,47557.0,48026.0,49519.0,42417.0,49610.0,44189.0,47709.0,44886.0,45536.0,45629.0,40294.0,39480.0,36094.0,37952.0,36616.0,29496.0,38115.0,38899.0,36289.0,36477.0,39629.0,38720.0],"paper":{"OneStep":{"median":{"sMAPE":7.7469461673,"MASE":0.1834497447,"RMSE":3700.7896097379,"MAPE":7.9089894299}},"MultiStep":{"median":{"sMAPE":13.5319239237,"MASE":0.3446712756,"RMSE":6048.6100968366,"MAPE":14.9449849427}}}},{"name":"ts67","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":6,"ntrain":32,"seedIndex":66,"start":null,"y":[141554.0,145307.0,132619.0,140417.0,136071.0,139884.0,143428.0,137460.0,145714.0,135582.0,137012.0,131090.0,142959.0,122165.0,101659.0,101268.0,91832.0,85067.0,87782.0,65708.0,81175.0,69579.0,76923.0,73555.0,68280.0,71093.0,56814.0,44752.0,43407.0,47858.0,44714.0,32323.0,38684.0,39832.0,42784.0,40035.0,41685.0,43279.0],"paper":{"OneStep":{"median":{"sMAPE":7.0693389131,"MASE":0.0572228453,"RMSE":3248.4577366293,"MAPE":6.788866841}},"MultiStep":{"median":{"sMAPE":23.697648209,"MASE":0.1820982985,"RMSE":8882.9034949165,"MAPE":21.1304629619}}}},{"name":"ts68","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":6,"ntrain":31,"seedIndex":67,"start":null,"y":[80354.0,63434.0,68629.0,70061.0,71562.0,74105.0,66003.0,71428.0,72064.0,69571.0,60041.0,56135.0,54774.0,52599.0,51700.0,45175.0,45710.0,48625.0,39804.0,44244.0,35629.0,35745.0,34445.0,32574.0,31169.0,26240.0,25113.0,23835.0,25457.0,25426.0,20148.0,23924.0,22231.0,22334.0,19832.0,20585.0,21883.0],"paper":{"OneStep":{"median":{"sMAPE":6.3357175433,"MASE":0.0566549296,"RMSE":1716.5411130612,"MAPE":6.3272785626}},"MultiStep":{"median":{"sMAPE":5.9652333633,"MASE":0.0530486095,"RMSE":1488.5011757198,"MAPE":5.8198450583}}}},{"name":"ts69","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":6,"ntrain":69,"seedIndex":68,"start":null,"y":[45163.0,59215.0,69359.0,68587.0,70256.0,65419.0,69450.0,72227.0,72578.0,83969.0,88830.0,90375.0,79956.0,68546.0,56297.0,52589.0,61467.0,57716.0,53707.0,55864.0,49085.0,51649.0,44117.0,43771.0,42053.0,39249.0,37521.0,35166.0,38724.0,47498.0,48562.0,36850.0,31706.0,42261.0,46105.0,59329.0,64473.0,75512.0,80354.0,63434.0,68629.0,70061.0,71562.0,74105.0,66003.0,71428.0,72064.0,69571.0,60041.0,56135.0,54774.0,52599.0,51700.0,45175.0,45710.0,48625.0,39804.0,44244.0,35629.0,35745.0,34445.0,32574.0,31169.0,26240.0,25113.0,23835.0,25457.0,25426.0,20148.0,23924.0,22231.0,22334.0,19832.0,20585.0,21883.0],"paper":{"OneStep":{"median":{"sMAPE":7.7733944039,"MASE":0.0738151021,"RMSE":2067.4803908784,"MAPE":7.677584765}},"MultiStep":{"median":{"sMAPE":8.2066060543,"MASE":0.0767895774,"RMSE":2108.5821065351,"MAPE":7.764283123}}}},{"name":"ts70","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":6,"ntrain":38,"seedIndex":69,"start":null,"y":[126103244.918,126491861.216,127279731.17,137646927.01,129896052.738,124946562.154,127838434.67,129345632.002,130982967.188,128621484.242,123056389.352,115050911.398,113535401.508,124727072.966,133854111.414,134693300.546,137433632.494,123062064.014,109306069.744,119530276.936,122319221.218,126908978.696,126685124.934,109248633.024,123632791.868,129812135.926,130350349.68,120899482.472,114500711.06,111754325.288,110848786.068,107807526.778,109123471.41,115324654.85,108311062.224,96940258.084,103413135.19,108197999.57,102073294.06,98338386.628,94140102.504,98506763.768,85203525.41,84660993.474],"paper":{"OneStep":{"median":{"sMAPE":9.612692176,"MASE":0.9398665588,"RMSE":10506616.44434242,"MAPE":10.255257198}},"MultiStep":{"median":{"sMAPE":19.4727614557,"MASE":2.0100443617,"RMSE":21629760.186364718,"MAPE":22.0753441488}}}},{"name":"ts71","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":6,"ntrain":38,"seedIndex":70,"start":null,"y":[27872951.542,24438446.424,25816060.496,27140119.818,25885444.67,27089191.064,20838516.258,21860141.076,21088719.222,25951593.258,22664416.996,18736234.494,21613932.888,19376472.066,19280042.602,16786087.69,15604727.294,16363988.72,17193714.292,13840026.54,13191324.604,17303356.52,16297598.454,13611071.256,12991170.85,15604717.268,16901081.958,12459008.756,10459089.196,11170305.358,7913177.094,8658993.976,10446390.946,7984610.97,8362348.926,8356513.452,8593656.924,8362499.292,6597937.302,6541609.766,6955442.45,5178631.568,5207641.638,3630195.172],"paper":{"OneStep":{"median":{"sMAPE":19.1327057282,"MASE":0.1720841599,"RMSE":1305747.695195036,"MAPE":22.2498346314}},"MultiStep":{"median":{"sMAPE":40.4389526468,"MASE":0.4187216267,"RMSE":2963944.1065012626,"MAPE":55.5721691541}}}},{"name":"ts72","group":"CIF2016","desc":"CIF 2016 competition, real series (banking domain)","s":12,"h":6,"ntrain":38,"seedIndex":71,"start":null,"y":[29006293.08,26410360.87,28050453.12,28426504.39,27764175.96,29009032.51,30333118.28,29189448.04,26582863.34,27641052.41,27250600.13,28891029.93,30119394.08,31319280.97,34499280.96,33361606.1,35358291.14,36207626.94,38412889.97,37982150.01,33981637.3,33161915.15,30312095.97,27397633.17,31507779.89,31367308.54,29128764.23,26398705.21,28571376.79,26733447.84,23733348.32,24689193.15,22590921.48,20725226.82,21040687.74,18461242.95,23305100.61,20850263.35,19254692.53,17820099.19,16095708.38,16988164.48,14140363.72,13058445.73],"paper":{"OneStep":{"median":{"sMAPE":12.4008522685,"MASE":0.2905236841,"RMSE":2280198.2776348228,"MAPE":13.4681412711}},"MultiStep":{"median":{"sMAPE":25.1925598869,"MASE":0.6339220191,"RMSE":4912864.281274768,"MAPE":29.9644236263}}}},{"name":"AustralianBeer","group":"Classical","desc":"Australian quarterly beer consumption","s":4,"h":8,"ntrain":145,"seedIndex":72,"start":"1956:Q1","y":[284.4,226.9,308.4,262.0,227.9,236.1,320.4,271.9,232.8,237.0,313.4,261.4,226.8,249.9,314.3,286.1,226.5,260.4,311.4,294.7,232.6,257.2,339.2,279.1,249.8,269.8,345.7,293.8,254.7,277.5,363.4,313.4,272.8,300.1,369.5,330.8,287.8,305.9,386.1,335.2,288.0,308.3,402.3,352.8,316.1,324.9,404.8,393.0,318.9,327.0,442.3,383.1,331.6,361.4,445.9,386.6,357.2,373.6,466.2,409.6,369.8,378.6,487.0,419.2,376.7,392.8,506.1,458.4,387.4,426.9,565.0,464.8,444.5,449.5,556.1,499.6,451.9,434.9,553.8,510.0,432.9,453.2,547.6,485.8,452.6,456.6,565.7,514.8,464.3,430.9,588.3,503.1,442.6,448.0,554.5,504.5,427.3,473.1,526.2,547.5,440.2,468.7,574.5,492.6,432.6,479.8,575.7,474.6,405.3,434.6,535.1,452.6,429.5,417.2,551.8,464.0,416.6,422.9,553.6,458.6,427.6,429.2,534.2,481.7,416.0,440.2,538.7,473.8,439.9,446.8,597.5,467.2,439.4,447.4,568.5,485.9,442.1,430.5,600.0,464.5,423.6,437.0,574.0,443.0,410.0,420.0,532.0,432.0,420.0,411.0,512.0,449.0,382.0],"paper":{"OneStep":{"median":{"sMAPE":4.7084824286,"MASE":1.300753518,"RMSE":24.9870048604,"MAPE":4.8563434056}},"MultiStep":{"median":{"sMAPE":5.7542262317,"MASE":1.6288975193,"RMSE":31.9527593667,"MAPE":5.9913402718}}}},{"name":"LogAirPassengers","group":"Classical","desc":"Logarithm of the Box-Jenkins international airline passengers","s":12,"h":12,"ntrain":119,"seedIndex":73,"start":"1949:M1","y":[4.836,4.949,4.905,4.828,5.004,5.136,5.136,5.063,4.89,4.736,4.942,4.977,5.011,5.182,5.094,5.147,5.182,5.293,5.293,5.215,5.088,4.984,5.112,5.142,5.193,5.263,5.199,5.209,5.384,5.438,5.489,5.342,5.252,5.147,5.268,5.278,5.278,5.464,5.46,5.434,5.493,5.576,5.606,5.468,5.352,5.193,5.303,5.318,5.236,5.46,5.425,5.455,5.576,5.71,5.68,5.557,5.434,5.313,5.434,5.489,5.451,5.587,5.595,5.598,5.753,5.897,5.849,5.743,5.613,5.468,5.628,5.649,5.624,5.759,5.746,5.762,5.924,6.023,6.004,5.872,5.724,5.602,5.724,5.753,5.707,5.875,5.852,5.872,6.045,6.146,6.146,6.001,5.849,5.72,5.817,5.829,5.762,5.892,5.852,5.894,6.075,6.196,6.225,6.001,5.883,5.737,5.82,5.886,5.835,6.006,5.981,6.04,6.157,6.306,6.326,6.138,6.009,5.892,6.004,6.033,5.969,6.038,6.133,6.157,6.282,6.433,6.407,6.23,6.133,5.966,6.068],"paper":{"OneStep":{"median":{"sMAPE":1.1315034337,"MASE":0.5573263679,"RMSE":0.0810276467,"MAPE":1.1245800931}},"MultiStep":{"median":{"sMAPE":1.872987952,"MASE":0.9224819694,"RMSE":0.1371199161,"MAPE":1.8493488802}}}},{"name":"AnkaraSO2","group":"Classical","desc":"Ankara air pollution (SO2)","s":12,"h":12,"ntrain":122,"seedIndex":74,"start":"1994:M3","y":[55.0,41.0,22.0,20.0,19.0,23.0,23.0,82.0,85.0,93.0,93.0,70.0,51.0,28.0,22.0,23.0,24.0,25.0,26.0,33.0,91.0,61.0,88.0,93.0,42.0,27.0,20.0,17.0,26.0,26.0,27.0,28.0,72.0,50.0,83.0,68.0,46.0,23.0,18.0,19.0,26.0,32.0,25.0,27.0,36.0,38.0,52.0,31.0,37.0,29.0,22.0,17.0,19.0,21.0,27.0,34.0,53.0,90.0,76.0,67.0,57.0,22.0,25.0,23.0,37.0,24.0,38.0,41.0,84.0,65.0,58.0,42.0,37.0,20.0,21.0,24.0,22.0,18.0,25.0,32.0,34.0,29.0,86.0,65.0,40.0,23.0,17.0,15.0,17.0,24.0,23.0,30.0,55.0,110.0,54.0,43.0,51.0,43.0,28.0,22.0,22.0,28.0,26.0,31.0,50.0,54.0,48.0,48.0,35.0,27.0,17.0,19.0,23.0,23.0,23.0,23.0,37.0,54.0,54.0,35.0,32.0,30.0,19.0,25.0,21.0,27.0,25.0,28.0,38.0,45.0,38.0,36.0,24.0,22.0],"paper":{"OneStep":{"median":{"sMAPE":20.073849377,"MASE":0.53383447,"RMSE":8.5814184398,"MAPE":23.1945848773}},"MultiStep":{"median":{"sMAPE":21.9432018919,"MASE":0.6101955812,"RMSE":10.0835041224,"MAPE":26.5490177997}}}},{"name":"TurkeyElectricity","group":"Classical","desc":"Turkey electricity consumption","s":12,"h":12,"ntrain":132,"seedIndex":75,"start":"2002:M1","y":[23.2051696441286,23.0209350077707,23.1405101109953,23.0846927462797,23.0637261844277,23.0684467451582,23.1852820112482,23.1783055814673,23.0751632795569,23.1000525880341,23.1411598572021,23.2183090735907,23.2398462787201,23.1082881329206,23.2402628057681,23.1252984935019,23.113632286145,23.1288669846261,23.2422027972537,23.253886879374,23.1581316149312,23.1724472172338,23.1603255701795,23.2925700410528,23.2837152363822,23.1662915388389,23.252146785758,23.1898606107362,23.1932517485076,23.2019680148276,23.3067171295644,23.3113770273975,23.2510123659552,23.2349856492062,23.2206111720344,23.3586966796569,23.304414151814,23.2509067841973,23.3234166840442,23.2516982323433,23.2695627570927,23.2571932184481,23.3803230214504,23.4107077731976,23.3097809248949,23.3190512960145,23.3126997299672,23.4134502632141,23.3745397959482,23.3289346509698,23.3954410124916,23.3093403926491,23.3534058040194,23.3860434262217,23.4610541094632,23.512414682978,23.3901577195472,23.3432311688542,23.4358362951423,23.498723109459,23.4760162978864,23.4007164480647,23.4719856621131,23.4169318754943,23.4387888632096,23.4679952653224,23.5849855979277,23.5899988730419,23.4728693799811,23.4360459818734,23.5022991274618,23.5448347342905,23.6107600759756,23.526866975414,23.511028421448,23.4738784646579,23.5134490359119,23.5282696643516,23.6306318611401,23.6351705310987,23.4986749137446,23.4257619092583,23.4606218164377,23.484315426483,23.54770049716,23.4319844753946,23.4948358645555,23.4212058876117,23.4509692362723,23.4895608724237,23.5992855353732,23.5970877277845,23.4562883715785,23.4952233954818,23.4819641946996,23.5906480178427,23.5809828770406,23.4797897120133,23.5611057791842,23.5152733038015,23.5393726533613,23.5648600538768,23.6899786605518,23.7414019313163,23.5619935319254,23.575017809154,23.5263144709013,23.6798359575764,23.7051209174191,23.6019195132378,23.6822364798159,23.6093684174704,23.5960588174615,23.6137910174616,23.7711180750595,23.7521189871319,23.6669731909088,23.664266622451,23.675391823746,23.7720662342336,23.7869430845212,23.7187364049585,23.7561918915833,23.6276958338266,23.6652628777964,23.7240150537683,23.8535268496532,23.79314562864,23.7121249294643,23.6256456043619,23.68045048909,23.7753107370603,23.7808177115506,23.6593390062624,23.7419298411111,23.6750069782618,23.6942816043646,23.7256063452917,23.8433604856019,23.8004955126081,23.7367750309666,23.6658431426421,23.7220550751192,23.8325795574766],"paper":{"OneStep":{"median":{"sMAPE":0.1512459417,"MASE":0.5117951294,"RMSE":0.0454476381,"MAPE":0.1512072163}},"MultiStep":{"median":{"sMAPE":0.1492566446,"MASE":0.5051194675,"RMSE":0.0481224136,"MAPE":0.1491950588}}}},{"name":"GiresunPressure","group":"Classical","desc":"Giresun (Turkey) monthly air pressure","s":12,"h":12,"ntrain":371,"seedIndex":76,"start":"1990:M1","y":[1021.1,1015.1,1020.6,1010.7,1012.0,1008.7,1008.0,1010.7,1010.6,1015.1,1013.8,1015.7,1018.1,1016.7,1014.9,1010.5,1009.5,1009.2,1006.3,1008.2,1013.4,1013.1,1016.4,1013.2,1020.2,1015.1,1015.1,1011.6,1012.6,1006.4,1008.4,1010.0,1014.0,1012.2,1014.5,1016.0,1019.6,1018.2,1013.9,1010.5,1008.8,1010.1,1010.2,1009.9,1010.9,1017.2,1018.3,1016.0,1012.5,1015.5,1014.3,1009.9,1010.1,1009.8,1005.7,1007.6,1010.5,1013.8,1013.7,1017.2,1014.6,1015.4,1011.4,1010.6,1011.3,1008.1,1005.9,1007.6,1009.9,1017.1,1013.1,1018.0,1015.3,1012.0,1011.2,1011.7,1009.3,1011.7,1008.4,1008.1,1007.3,1013.0,1017.2,1012.1,1017.1,1017.5,1014.2,1008.0,1011.0,1007.3,1007.1,1007.5,1014.3,1012.1,1014.3,1013.0,1014.6,1018.3,1011.2,1008.9,1009.2,1010.2,1005.7,1008.7,1008.9,1013.7,1013.6,1017.0,1014.9,1010.7,1011.4,1012.3,1012.3,1007.2,1004.7,1006.4,1009.3,1014.0,1017.1,1014.5,1014.5,1016.7,1014.3,1006.8,1010.9,1010.5,1006.0,1008.3,1009.5,1015.2,1016.0,1014.8,1017.4,1012.7,1010.2,1009.2,1009.5,1008.2,1005.2,1007.4,1008.8,1017.1,1014.6,1013.1,1018.8,1015.9,1012.7,1010.1,1010.6,1008.9,1005.2,1005.2,1009.4,1012.4,1015.0,1016.6,1013.0,1012.2,1014.8,1011.1,1011.2,1010.3,1006.3,1009.1,1011.7,1010.5,1016.7,1015.7,1007.7,1013.8,1016.8,1010.3,1009.7,1009.7,1008.6,1006.2,1013.2,1014.7,1013.2,1018.7,1013.8,1013.2,1013.3,1012.5,1010.6,1010.1,1006.9,1008.5,1011.1,1016.0,1015.8,1014.9,1017.9,1012.9,1009.5,1010.5,1011.8,1008.8,1006.9,1002.8,1009.1,1010.2,1013.7,1021.3,1016.8,1013.6,1013.1,1014.9,1010.5,1007.0,1006.6,1003.7,1009.1,1013.9,1013.2,1016.1,1018.9,1019.7,1005.9,1009.6,1014.2,1011.7,1008.6,1008.5,1010.8,1018.2,1018.6,1019.6,1017.0,1010.3,1012.3,1015.9,1014.6,1011.4,1008.6,1013.2,1013.7,1015.6,1017.0,1013.2,1014.7,1010.2,1016.7,1015.0,1009.9,1005.9,1005.5,1005.5,1009.1,1011.7,1012.8,1009.4,1016.0,1012.8,1017.4,1010.2,1011.4,1008.3,1005.7,1008.2,1011.4,1015.0,1020.5,1017.0,1013.0,1015.1,1016.7,1008.7,1008.2,1009.6,1006.4,1008.5,1011.4,1012.1,1015.3,1012.5,1011.9,1012.5,1010.0,1011.7,1009.1,1007.6,1007.9,1008.3,1010.0,1016.2,1014.8,1020.7,1015.4,1016.6,1011.7,1010.5,1009.4,1008.5,1006.1,1006.7,1008.7,1014.3,1016.2,1015.9,1015.2,1011.6,1015.6,1012.5,1010.4,1008.6,1009.5,1008.6,1010.6,1014.6,1015.9,1023.8,1014.4,1016.4,1010.9,1010.8,1008.9,1008.7,1007.9,1008.3,1011.8,1015.7,1017.6,1019.2,1017.2,1019.5,1012.5,1014.0,1010.4,1009.4,1007.8,1007.6,1010.8,1013.4,1014.8,1015.9,1015.7,1012.6,1008.6,1013.4,1008.9,1006.5,1005.1,1007.4,1012.0,1015.0,1017.2,1014.5,1010.2,1016.4,1014.3,1012.1,1009.7,1008.4,1007.1,1009.2,1011.6,1014.2,1014.9,1013.7,1018.4,1014.1,1013.0,1013.7,1011.5,1006.5,1007.2,1007.2,1010.7,1013.2,1019.6,1017.2,1012.9,1017.6,1014.0,1013.1,1010.3,1009.7,1006.2,1008.3,1012.2,1016.8,1014.0],"paper":{"OneStep":{"median":{"sMAPE":0.1445679914,"MASE":0.6097838524,"RMSE":1.7031840655,"MAPE":0.1445186692}},"MultiStep":{"median":{"sMAPE":0.144400639,"MASE":0.6090752623,"RMSE":1.7001089255,"MAPE":0.1443504417}}}},{"name":"GiresunTemperature","group":"Classical","desc":"Giresun (Turkey) monthly air temperature","s":12,"h":12,"ntrain":371,"seedIndex":77,"start":"1990:M1","y":[5.6,7.2,7.8,11.7,13.7,19.7,23.1,22.7,19.3,15.7,13.8,10.6,6.7,5.2,6.8,10.9,15.5,19.4,24.0,23.5,19.2,17.6,12.3,7.8,4.1,3.8,8.5,10.8,13.6,20.4,21.8,23.5,18.6,16.9,11.2,6.5,5.3,4.3,8.0,10.5,15.0,19.2,21.2,23.3,19.5,15.7,8.6,9.9,8.5,5.6,8.1,13.9,15.3,19.4,23.0,23.5,23.0,18.7,10.6,6.7,7.8,7.9,10.1,10.8,15.9,21.4,22.8,22.9,20.4,14.7,11.7,8.2,6.8,7.3,5.9,9.3,16.0,19.2,23.2,23.6,20.5,15.8,13.0,12.3,7.7,5.0,5.5,10.3,16.2,19.4,22.9,23.0,17.6,16.8,12.7,9.8,7.0,5.1,7.7,14.8,16.1,20.9,23.5,24.5,20.8,17.2,14.1,10.1,9.1,8.8,9.6,12.0,15.8,21.0,24.6,24.0,20.8,16.9,12.0,11.4,5.3,6.3,7.4,14.0,15.4,19.4,23.3,23.6,20.3,16.3,14.0,10.4,8.9,9.0,12.2,12.2,14.9,19.6,24.7,25.7,21.8,16.6,13.0,9.3,5.4,8.9,10.3,10.2,15.9,20.4,25.4,23.9,21.9,18.3,14.5,7.1,9.8,5.8,5.0,8.7,16.4,20.6,23.0,23.8,20.0,17.9,11.9,9.4,8.2,7.7,9.2,11.9,15.1,19.7,22.3,24.2,20.2,18.1,13.1,8.0,9.1,7.4,6.8,11.8,14.9,19.5,23.8,25.2,21.3,15.3,12.5,9.9,5.7,6.6,10.5,11.4,14.4,20.7,22.0,25.5,20.8,17.9,11.8,8.0,9.4,7.6,8.9,9.5,16.3,21.4,23.1,22.6,19.2,15.5,9.7,8.4,4.0,4.9,11.3,13.7,15.3,20.0,23.1,24.1,20.6,17.2,13.8,9.1,7.9,9.6,8.4,9.6,15.4,21.3,24.2,22.6,20.3,18.7,13.0,12.2,9.7,10.6,8.5,11.7,17.2,22.5,25.5,27.1,22.4,16.3,16.8,13.9,8.0,6.7,8.1,9.5,15.0,20.7,24.5,23.7,21.4,15.6,8.7,10.1,7.1,4.6,5.9,13.1,17.9,22.7,25.2,24.0,21.7,19.9,14.9,10.7,9.2,9.7,10.7,12.9,18.8,22.0,23.8,24.8,20.4,15.5,14.6,7.3,10.2,9.5,10.4,12.5,17.2,21.3,24.5,25.7,21.7,17.2,12.6,12.1,7.8,9.0,8.8,11.0,16.2,21.1,23.8,25.9,23.6,17.5,14.5,9.0,7.1,10.7,11.0,14.4,16.7,22.3,24.2,25.9,21.2,16.4,13.0,6.6,6.6,6.8,9.7,10.8,15.5,21.1,24.2,25.3,22.5,16.7,13.6,11.8,8.9,10.0,11.9,13.0,18.7,23.0,25.2,25.4,22.1,18.7,13.8,10.0,9.3,8.4,8.8,11.8,17.7,23.6,23.6,24.0,21.3,18.7,15.4,11.8,8.0,8.2,10.4,11.1,16.6,21.8,24.7,24.0,23.6,20.2,12.9,12.1,10.9,8.9,8.1,12.1,16.5,20.9,25.5,24.6,20.0,16.0,17.2],"paper":{"OneStep":{"median":{"sMAPE":10.6520720226,"MASE":0.899738101,"RMSE":1.7643746105,"MAPE":10.3045477497}},"MultiStep":{"median":{"sMAPE":10.6527127887,"MASE":0.8997455567,"RMSE":1.7643910288,"MAPE":10.3051136318}}}}];
+const PAPER = { pn: 30, maxitr: 1000, vmaps: 1.0, iw: [0.4, 0.9], c1: [1.0, 2.0], c2: [1.0, 2.0], rsp: 30, fil: 20, tol: 1e-3,
+  initWB: [-1.0, 1.0], initSmooth: [0.0, 1.0], initVel: [0.0, 1.0], baseSeed: 12345, runs: 30, minFit: 3 };
+const $ = (id) => document.getElementById(id);
+const fmt = (v, d = 4) => (v === null || v === undefined || !Number.isFinite(v)) ? '–' : (Math.abs(v) >= 1e5 ? v.toExponential(4) : v.toFixed(d));
+let worker = null, busy = false, lastResult = null, lastMeta = null, allRows = [];
+
+function makeWorker() {
+  const blob = new Blob([$('core-src').textContent], { type: 'application/javascript' });
+  return new Worker(URL.createObjectURL(blob));
+}
+// ---------------- tabs ----------------
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b));
+  ['paper', 'own', 'all', 'about'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== b.dataset.tab));
+  $('results').classList.toggle('hidden', !(lastResult && lastMeta && lastMeta.tab === b.dataset.tab));
+}));
+// ---------------- paper series ----------------
+const groups = { CIF2016: 'CIF 2016 competition – real series', Classical: 'Classical seasonal data sets' };
+for (const g of Object.keys(groups)) {
+  const og = document.createElement('optgroup'); og.label = groups[g];
+  SERIES.forEach((s, i) => { if (s.group === g) { const o = document.createElement('option'); o.value = i; o.textContent = s.name + (s.group === 'Classical' ? ' – ' + s.desc : ''); og.appendChild(o); } });
+  $('pSeries').appendChild(og);
+}
+function showSeriesInfo() {
+  const s = SERIES[+$('pSeries').value];
+  $('pS').value = s.s; $('pH').value = s.h; $('pN').value = s.ntrain;
+  $('pDesc').textContent = `${s.desc}. ${s.y.length} observations${s.start ? ', starting ' + s.start : ''}; validation set = last ${s.h} training observations; SeedIndex = ${s.seedIndex}.`;
+  $('pFuture').value = s.s;
+}
+$('pSeries').addEventListener('change', showSeriesInfo); showSeriesInfo();
+
+function setBusy(b) { busy = b; ['pRun', 'oRun', 'aRun'].forEach(id => $(id).disabled = b); }
+function runOne(meta, payload, bar, msg) {
+  if (busy) return; setBusy(true);
+  worker = makeWorker(); const t0 = performance.now();
+  worker.onmessage = (ev) => {
+    const m = ev.data;
+    if (m.type === 'progress') { $(bar).style.width = (100 * m.d / m.t).toFixed(1) + '%'; $(msg).textContent = m.msg; }
+    else if (m.type === 'done') {
+      $(bar).style.width = '100%'; $(msg).textContent = `finished in ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+      worker.terminate(); setBusy(false); lastResult = m.result; lastMeta = meta; renderResults();
+    } else if (m.type === 'error') { $(msg).textContent = 'Error: ' + m.message; worker.terminate(); setBusy(false); }
+  };
+  worker.postMessage(payload);
+}
+$('pRun').addEventListener('click', () => {
+  const s = SERIES[+$('pSeries').value];
+  const fut = Math.max(0, Math.min(60, parseInt($('pFuture').value) || 0));
+  runOne({ tab: 'paper', name: s.name, s: s.s, h: s.h, y: s.y, ntrain: s.ntrain, paper: s.paper, runs: PAPER.runs },
+    { type: 'one', y: s.y, s: s.s, h: s.h, ntrain: s.ntrain, sidx: s.seedIndex, C: PAPER, opts: { future: fut || 0 } }, 'pBar', 'pMsg');
+});
+// ---------------- own data ----------------
+let fileTable = null;
+function parseNumbers(text) {
+  const semi = text.includes(';');
+  const toks = text.split(semi ? /[;\s]+/ : /[,\s]+/).filter(t => t.length);
+  return toks.map(t => Number(semi ? t.replace(',', '.') : t)).filter(v => Number.isFinite(v));
+}
+$('oFile').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const text = await f.text();
+  const lines = text.split(/\r?\n/).filter(l => l.trim().length);
+  const delim = lines[0].includes(';') ? ';' : (lines[0].includes(',') ? ',' : (lines[0].includes('\t') ? '\t' : null));
+  if (!delim) { $('oData').value = parseNumbers(text).join(', '); $('oCol').classList.add('hidden'); $('oInfo').textContent = `${parseNumbers(text).length} values`; return; }
+  const rows = lines.map(l => l.split(delim).map(c => c.trim().replace(/^"|"$/g, '')));
+  const num = (c) => { const v = Number(delim === ';' ? c.replace(',', '.') : c); return Number.isFinite(v) && c !== '' ? v : null; };
+  const header = rows[0].every(c => num(c) === null || rows[0].length === 1 && num(c) === null) ? rows[0] : null;
+  const body = header ? rows.slice(1) : rows;
+  const ncol = Math.max(...body.map(r => r.length));
+  const cols = [];
+  for (let j = 0; j < ncol; j++) { const vals = body.map(r => num(r[j] ?? '')); if (vals.filter(v => v !== null).length >= 0.9 * body.length) cols.push({ j, name: header ? header[j] : 'Column ' + (j + 1), vals: vals.filter(v => v !== null) }); }
+  if (!cols.length) { $('oInfo').textContent = 'No numeric column found'; return; }
+  fileTable = cols;
+  const sel = $('oCol'); sel.innerHTML = '';
+  cols.forEach((c, k) => { const o = document.createElement('option'); o.value = k; o.textContent = c.name; sel.appendChild(o); });
+  const pick = cols.findIndex(c => /value|y|data/i.test(c.name)); sel.value = pick >= 0 ? pick : cols.length - 1;
+  sel.classList.toggle('hidden', cols.length < 2);
+  const apply = () => { const c = fileTable[+sel.value]; $('oData').value = c.vals.join(', '); $('oInfo').textContent = `${c.vals.length} values from "${c.name}"`; };
+  sel.onchange = apply; apply();
+});
+$('oS').addEventListener('change', () => { $('oPmax').value = $('oS').value; $('oH').value = $('oS').value; });
+function pair(id) { const v = $(id).value.split(/[,;\s]+/).map(Number).filter(Number.isFinite); return v.length === 2 ? v : null; }
+$('oRun').addEventListener('click', () => {
+  const y = parseNumbers($('oData').value);
+  const s = parseInt($('oS').value), h = parseInt($('oH').value), pmax = Math.min(parseInt($('oPmax').value) || s, s);
+  const runs = Math.max(1, Math.min(100, parseInt($('oRuns').value) || 30)), fut = Math.max(0, Math.min(120, parseInt($('oFuture').value) || 0));
+  if (!(s >= 2) || !(h >= 1)) { $('oMsg').textContent = 'Please give s ≥ 2 and h ≥ 1.'; return; }
+  const need = 2 * h + s + 4;
+  if (y.length < need) { $('oMsg').textContent = `At least ${need} observations are needed for s = ${s} and h = ${h} (given: ${y.length}).`; return; }
+  const C = { ...PAPER, runs, pn: parseInt($('aPn').value) || 30, maxitr: parseInt($('aMax').value) || 1000, vmaps: Number($('aV').value) || 1,
+    iw: pair('aIw') || PAPER.iw, c1: pair('aC1') || PAPER.c1, c2: pair('aC2') || PAPER.c2, rsp: parseInt($('aRsp').value) || 30, fil: parseInt($('aFil').value) || 20 };
+  const ntrain = y.length - h;
+  runOne({ tab: 'own', name: 'Your data', s, h, y, ntrain, paper: null, runs },
+    { type: 'one', y, s, h, ntrain, sidx: Math.max(0, parseInt($('oSeed').value) || 0), C, opts: { future: fut, pmax, weighted: $('oObj').value === 'wmse' } }, 'oBar', 'oMsg');
+});
+// ---------------- reproduce all ----------------
+$('aRun').addEventListener('click', () => {
+  if (busy) return; setBusy(true); allRows = [];
+  const tb = $('aTable').querySelector('tbody'); tb.innerHTML = '';
+  worker = makeWorker(); const t0 = performance.now();
+  worker.onmessage = (ev) => {
+    const m = ev.data;
+    if (m.type === 'progress') {
+      $('aBar').style.width = (100 * m.d / m.t).toFixed(1) + '%'; $('aMsg').textContent = `${m.d}/${m.t} ${m.msg}`;
+      const s = SERIES.find(x => x.name === m.row.name), r = m.row;
+      const p1 = s.paper.OneStep.median.sMAPE, p2 = s.paper.MultiStep.median.sMAPE;
+      const ok = Math.abs(r.one - p1) < 1e-8 * Math.max(1, p1) && Math.abs(r.multi - p2) < 1e-8 * Math.max(1, p2);
+      allRows.push({ ...r, pubOne: p1, pubMulti: p2, match: ok });
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${r.name}</td><td>${r.s}</td><td>${r.h}</td><td>${r.p}</td><td>${fmt(r.one)}</td><td>${fmt(p1)}</td><td>${fmt(r.multi)}</td><td>${fmt(p2)}</td><td class="${ok ? 'ok' : 'bad'}">${ok ? '✓' : '✗'}</td>`;
+      tb.appendChild(tr);
+    } else if (m.type === 'doneAll') {
+      const n = allRows.filter(r => r.match).length;
+      $('aMsg').innerHTML = `finished in ${((performance.now() - t0) / 1000).toFixed(0)} s – <span class="${n === allRows.length ? 'ok' : 'bad'}">${n} of ${allRows.length} series identical to the published results</span>`;
+      worker.terminate(); setBusy(false); $('aCsv').disabled = false;
+    } else if (m.type === 'error') { $('aMsg').textContent = 'Error: ' + m.message; worker.terminate(); setBusy(false); }
+  };
+  worker.postMessage({ type: 'all', series: SERIES.map(s => ({ name: s.name, y: s.y, s: s.s, h: s.h, ntrain: s.ntrain, seedIndex: s.seedIndex })), C: PAPER });
+});
+function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+$('aCsv').addEventListener('click', () => {
+  const lines = ['Series,s,h,SelectedP,OneStep_sMAPE,OneStep_sMAPE_published,MultiStep_sMAPE,MultiStep_sMAPE_published,Identical'];
+  allRows.forEach(r => lines.push([r.name, r.s, r.h, r.p, r.one, r.pubOne, r.multi, r.pubMulti, r.match].join(',')));
+  download('SRANN_reproduction.csv', lines.join('\n'));
+});
+// ---------------- results ----------------
+function renderResults() {
+  const r = lastResult, M = lastMeta; $('results').classList.remove('hidden');
+  $('rTitle').textContent = `Results – ${M.name} (selected p = ${r.bestP}, ${M.runs} runs)`;
+  if (M.paper) {
+    const p1 = M.paper.OneStep.median.sMAPE, p2 = M.paper.MultiStep.median.sMAPE;
+    const ok = Math.abs(r.summary.mOne.sMAPE - p1) < 1e-8 * Math.max(1, p1) && Math.abs(r.summary.mMulti.sMAPE - p2) < 1e-8 * Math.max(1, p2);
+    $('rCheck').innerHTML = `<p><span class="badge ${ok ? 'ok' : 'bad'}">${ok ? '✓ Identical to the published results' : '✗ Differs from the published results'}</span> <span class="muted">published median sMAPE: one-step ${fmt(p1)}, multi-step ${fmt(p2)}</span></p>`;
+  } else $('rCheck').innerHTML = '';
+  const k = (l, v) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+  $('rKpis').innerHTML = k('Selected lag p', r.bestP) + k('One-step-ahead sMAPE (%)', fmt(r.summary.mOne.sMAPE, 3)) + k('Multi-step-ahead sMAPE (%)', fmt(r.summary.mMulti.sMAPE, 3)) + k('Multi-step-ahead MASE', fmt(r.summary.mMulti.MASE, 3));
+  const mets = ['RMSE', 'MAE', 'MAPE', 'sMAPE', 'MASE'];
+  $('rMetrics').innerHTML = `<thead><tr><th>Method / protocol</th>${mets.map(m => `<th>${m}</th>`).join('')}</tr></thead><tbody>` +
+    [['Proposed – one-step', r.summary.mOne], ['Seasonal naive – one-step', r.snaive.mOne], ['Proposed – multi-step', r.summary.mMulti], ['Seasonal naive – multi-step', r.snaive.mMulti]]
+      .map(([l, m]) => `<tr><td>${l}</td>${mets.map(x => `<td>${fmt(m[x])}</td>`).join('')}</tr>`).join('') + '</tbody>';
+  $('rVal').innerHTML = `<thead><tr><th>p</th><th>RMSE one-step</th><th>RMSE multi-step</th><th>Criterion</th></tr></thead><tbody>` +
+    r.validation.map(v => `<tr${v.p === r.bestP ? ' style="background:#eef4fb;font-weight:600"' : ''}><td>${v.p}</td><td>${fmt(v.rmseOne)}</td><td>${fmt(v.rmseMulti)}</td><td>${fmt(v.score)}</td></tr>`).join('') + '</tbody>';
+  let fc = `<thead><tr><th>Point</th><th>Observed</th><th>One-step</th><th>Multi-step</th></tr></thead><tbody>`;
+  r.yTe.forEach((v, i) => { fc += `<tr><td>test ${i + 1}</td><td>${fmt(v)}</td><td>${fmt(r.medianOne[i])}</td><td>${fmt(r.medianMulti[i])}</td></tr>`; });
+  if (r.future) r.future.median.forEach((v, i) => { fc += `<tr><td>future ${i + 1}</td><td>–</td><td>–</td><td>${fmt(v)} <span class="muted">[${fmt(r.future.lo[i], 3)}, ${fmt(r.future.hi[i], 3)}]</span></td></tr>`; });
+  $('rFc').innerHTML = fc + '</tbody>';
+  const a = r.runs[0].a, p = r.bestP;
+  let par = `<thead><tr><th>Parameter</th><th>Value</th></tr></thead><tbody>`;
+  for (let j = 0; j < p; j++) par += `<tr><td>w${j + 1}</td><td>${fmt(a[j])}</td></tr>`;
+  for (let j = 0; j < p; j++) par += `<tr><td>b${j + 1}</td><td>${fmt(a[p + j])}</td></tr>`;
+  ['α1', 'α2', 'α3', 'β'].forEach((nm, j) => par += `<tr><td>${nm}</td><td>${fmt(a[2 * p + j])}</td></tr>`);
+  $('rPar').innerHTML = par + '</tbody>';
+  drawChart();
+  $('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$('rCsv').addEventListener('click', () => {
+  const r = lastResult; const lines = ['Point,Observed,OneStep_median,MultiStep_median,Future_median,Future_min,Future_max'];
+  r.yTe.forEach((v, i) => lines.push(`test${i + 1},${v},${r.medianOne[i]},${r.medianMulti[i]},,,`));
+  if (r.future) r.future.median.forEach((v, i) => lines.push(`future${i + 1},,,,${v},${r.future.lo[i]},${r.future.hi[i]}`));
+  download(`SRANN_forecasts_${lastMeta.name.replace(/\W+/g, '_')}.csv`, lines.join('\n'));
+});
+function drawChart() {
+  const r = lastResult, M = lastMeta, svg = $('chart'), W = 1100, H = 380, L = 62, R = 18, T = 16, B = 34;
+  const y = M.y, n = y.length, fut = r.future ? r.future.median.length : 0;
+  const show = Math.min(n, Math.max(5 * M.s, 3 * M.h + 2 * M.s, 48));
+  const x0 = n - show, xEnd = n + fut - 1;
+  const vals = y.slice(x0).concat(r.medianOne, r.medianMulti, r.future ? r.future.lo.concat(r.future.hi) : []);
+  let lo = Math.min(...vals), hi = Math.max(...vals); const pad = 0.06 * (hi - lo || 1); lo -= pad; hi += pad;
+  const X = (i) => L + (W - L - R) * (i - x0) / Math.max(1, xEnd - x0), Y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const path = (pts) => pts.map((p, k) => (k ? 'L' : 'M') + X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join('');
+  let g = '';
+  for (let k = 0; k <= 5; k++) { const v = lo + (hi - lo) * k / 5, yy = Y(v); g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#eceff4"/><text x="${L - 6}" y="${yy + 4}" font-size="11" text-anchor="end" fill="#5b6475">${fmt(v, Math.abs(hi - lo) < 10 ? 3 : 1)}</text>`; }
+  const step = Math.max(1, Math.round((xEnd - x0) / 12));
+  for (let i = x0; i <= xEnd; i += step) g += `<text x="${X(i)}" y="${H - 12}" font-size="11" text-anchor="middle" fill="#5b6475">${i + 1}</text>`;
+  const te0 = M.ntrain;
+  g += `<rect x="${X(te0 - 0.5)}" y="${T}" width="${X(n - 0.5) - X(te0 - 0.5)}" height="${H - T - B}" fill="#f3f6fb"/>`;
+  g += `<text x="${X(te0 - 0.5) + 4}" y="${T + 12}" font-size="11" fill="#5b6475">test</text>`;
+  if (fut) {
+    g += `<text x="${X(n - 0.5) + 4}" y="${T + 12}" font-size="11" fill="#5b6475">future</text>`;
+    const band = r.future.hi.map((v, i) => [n + i, v]).concat(r.future.lo.map((v, i) => [n + i, v]).reverse());
+    g += `<path d="${path(band)}Z" fill="#3b8b5a" fill-opacity="0.15" stroke="none"/>`;
+    g += `<path d="${path([[n - 1, y[n - 1]], ...r.future.median.map((v, i) => [n + i, v])])}" fill="none" stroke="#3b8b5a" stroke-width="2"/>`;
+  }
+  g += `<path d="${path(y.slice(x0).map((v, i) => [x0 + i, v]))}" fill="none" stroke="#1d2330" stroke-width="1.6"/>`;
+  g += `<path d="${path(r.medianOne.map((v, i) => [te0 + i, v]))}" fill="none" stroke="#1f5fa8" stroke-width="2" stroke-dasharray="5 3"/>`;
+  g += `<path d="${path([[te0 - 1, y[te0 - 1]], ...r.medianMulti.map((v, i) => [te0 + i, v])])}" fill="none" stroke="#c0612b" stroke-width="2"/>`;
+  r.medianOne.forEach((v, i) => g += `<circle cx="${X(te0 + i)}" cy="${Y(v)}" r="2.6" fill="#1f5fa8"><title>one-step ${i + 1}: ${fmt(v)}</title></circle>`);
+  r.medianMulti.forEach((v, i) => g += `<circle cx="${X(te0 + i)}" cy="${Y(v)}" r="2.6" fill="#c0612b"><title>multi-step ${i + 1}: ${fmt(v)}</title></circle>`);
+  g += `<line x1="${L}" x2="${L}" y1="${T}" y2="${H - B}" stroke="#9aa3b2"/><line x1="${L}" x2="${W - R}" y1="${H - B}" y2="${H - B}" stroke="#9aa3b2"/>`;
+  svg.innerHTML = g;
+}
+</script>
+</body>
+</html>

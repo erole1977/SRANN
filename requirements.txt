@@ -1,0 +1,11 @@
+numpy
+scipy
+pandas
+openpyxl
+matplotlib
+statsmodels
+scikit-learn
+torch
+xgboost
+joblib
+numba
