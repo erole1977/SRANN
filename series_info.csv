@@ -1,0 +1,31 @@
+Name,Group,Description,Period,Length,TrainLength,ValidationLength,TestLength,Start,End
+ts49,CIF2016,"CIF 2016 competition, real series (banking domain)",12,29,23,6,6,,
+ts50,CIF2016,"CIF 2016 competition, real series (banking domain)",12,29,23,6,6,,
+ts51,CIF2016,"CIF 2016 competition, real series (banking domain)",12,90,78,12,12,,
+ts52,CIF2016,"CIF 2016 competition, real series (banking domain)",12,68,56,12,12,,
+ts53,CIF2016,"CIF 2016 competition, real series (banking domain)",12,66,54,12,12,,
+ts54,CIF2016,"CIF 2016 competition, real series (banking domain)",12,66,60,6,6,,
+ts55,CIF2016,"CIF 2016 competition, real series (banking domain)",12,28,22,6,6,,
+ts56,CIF2016,"CIF 2016 competition, real series (banking domain)",12,57,51,6,6,,
+ts57,CIF2016,"CIF 2016 competition, real series (banking domain)",12,45,39,6,6,,
+ts58,CIF2016,"CIF 2016 competition, real series (banking domain)",12,37,31,6,6,,
+ts59,CIF2016,"CIF 2016 competition, real series (banking domain)",12,65,53,12,12,,
+ts60,CIF2016,"CIF 2016 competition, real series (banking domain)",12,75,69,6,6,,
+ts61,CIF2016,"CIF 2016 competition, real series (banking domain)",12,75,63,12,12,,
+ts62,CIF2016,"CIF 2016 competition, real series (banking domain)",12,75,63,12,12,,
+ts63,CIF2016,"CIF 2016 competition, real series (banking domain)",12,60,48,12,12,,
+ts64,CIF2016,"CIF 2016 competition, real series (banking domain)",12,75,63,12,12,,
+ts65,CIF2016,"CIF 2016 competition, real series (banking domain)",12,75,69,6,6,,
+ts66,CIF2016,"CIF 2016 competition, real series (banking domain)",12,73,61,12,12,,
+ts67,CIF2016,"CIF 2016 competition, real series (banking domain)",12,38,32,6,6,,
+ts68,CIF2016,"CIF 2016 competition, real series (banking domain)",12,37,31,6,6,,
+ts69,CIF2016,"CIF 2016 competition, real series (banking domain)",12,75,69,6,6,,
+ts70,CIF2016,"CIF 2016 competition, real series (banking domain)",12,44,38,6,6,,
+ts71,CIF2016,"CIF 2016 competition, real series (banking domain)",12,44,38,6,6,,
+ts72,CIF2016,"CIF 2016 competition, real series (banking domain)",12,44,38,6,6,,
+AustralianBeer,Classical,Australian quarterly beer consumption,4,153,145,8,8,1956:Q1,1994:Q1
+LogAirPassengers,Classical,Logarithm of the Box-Jenkins international airline passengers,12,131,119,12,12,1949:M1,1959:M11
+AnkaraSO2,Classical,Ankara air pollution (SO2),12,134,122,12,12,1994:M3,2005:M4
+TurkeyElectricity,Classical,Turkey electricity consumption,12,144,132,12,12,2002:M1,2013:M12
+GiresunPressure,Classical,Giresun (Turkey) monthly air pressure,12,383,371,12,12,1990:M1,2021:M11
+GiresunTemperature,Classical,Giresun (Turkey) monthly air temperature,12,383,371,12,12,1990:M1,2021:M11
